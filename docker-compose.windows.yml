@@ -1,0 +1,22 @@
+services:
+  rest-lis:
+    build:
+      context: .
+      dockerfile: REST-LIS/Dockerfile.windows
+    container_name: rest-lis
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+    ports:
+      - "5001:8080"
+
+  universalis:
+    build:
+      context: .
+      dockerfile: UniversaLIS/Dockerfile.windows
+    container_name: universalis
+    depends_on:
+      - rest-lis
+    volumes:
+      - ./UniversaLIS/config.docker.yml:C:/app/config.yml:ro
+    ports:
+      - "5678:5678"

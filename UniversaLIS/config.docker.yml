@@ -1,0 +1,15 @@
+Interfaces:
+  Tcp:
+    - ReceiverId: TESTING
+      Password:
+      UseLegacyFrameSize: false
+      Socket: 5678
+      AutoSendOrders: 0
+
+ServiceConfig:
+  LisId: UniversaLIS
+  Address:
+  Phone:
+  LoggingEnabled: true
+
+RestLisAddress: http://rest-lis:8080/

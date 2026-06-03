@@ -1,0 +1,15 @@
+FROM mcr.microsoft.com/dotnet/sdk:8.0-windowsservercore-ltsc2022 AS build
+WORKDIR /src
+
+COPY LisMessageModels/LisMessageModels.csproj LisMessageModels/
+COPY UniversaLIS/UniversaLIS.csproj UniversaLIS/
+RUN dotnet restore UniversaLIS/UniversaLIS.csproj
+
+COPY . .
+RUN dotnet publish UniversaLIS/UniversaLIS.csproj -c Release -o C:/app/publish --no-restore /p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/runtime:8.0-nanoserver-ltsc2022 AS runtime
+WORKDIR /app
+COPY --from=build C:/app/publish .
+
+ENTRYPOINT ["dotnet", "UniversaLIS.dll"]

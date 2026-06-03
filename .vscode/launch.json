@@ -1,0 +1,104 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Winglo-LIS: Debug API",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build Winglo-LIS",
+      "program": "${workspaceFolder}/Winglo-LIS/bin/Debug/net8.0/Winglo-LIS.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/Winglo-LIS",
+      "stopAtEntry": false,
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "\\bNow listening on:\\s+(https?://\\S+)",
+        "uriFormat": "%s/swagger"
+      },
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5005",
+        "Winglo__DeviceId": "BC700",
+        "Winglo__MachineName": "MindrayBC700",
+        "Winglo__MySqlConnectionString": "Server=192.168.1.207;Port=3306;Database=winglo-lis;User ID=innowave;Password=innowave2012;"
+      },
+      "sourceFileMap": {
+        "/Views": "${workspaceFolder}/Winglo-LIS/Views"
+      },
+      "console": "internalConsole"
+    },
+    {
+      "name": "REST-LIS: Debug API",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build REST-LIS",
+      "program": "${workspaceFolder}/REST-LIS/bin/Debug/net8.0-windows7.0/win-x64/RESTLIS.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/REST-LIS",
+      "stopAtEntry": false,
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "\\bNow listening on:\\s+(https?://\\S+)",
+        "uriFormat": "%s/swagger"
+      },
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "http://localhost:5152"
+      },
+      "console": "internalConsole"
+    },
+    {
+      "name": "UniversaLIS: Console Debug",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build UniversaLIS",
+      "program": "${workspaceFolder}/UniversaLIS/bin/Debug/net8.0-windows7.0/win-x64/UniversaLIS.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/UniversaLIS",
+      "stopAtEntry": false,
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Winglo Pytest",
+      "type": "python",
+      "request": "launch",
+      "module": "pytest",
+      "args": [
+        "tests/winglo",
+        "-q",
+        "-rs"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "env": {
+        "WINGLO_TEST_MYSQL_HOST": "192.168.1.207",
+        "WINGLO_TEST_MYSQL_PORT": "3306",
+        "WINGLO_TEST_MYSQL_USER": "root",
+        "WINGLO_TEST_MYSQL_PASSWORD": "",
+        "WINGLO_TEST_MYSQL_DATABASE": "winglo_lis"
+      }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "UniversaLIS + Winglo-LIS",
+      "configurations": [
+        "Winglo-LIS: Debug API",
+        "UniversaLIS: Console Debug"
+      ],
+      "stopAll": true
+    },
+    {
+      "name": "UniversaLIS + REST-LIS",
+      "configurations": [
+        "REST-LIS: Debug API",
+        "UniversaLIS: Console Debug"
+      ],
+      "stopAll": true
+    }
+  ]
+}

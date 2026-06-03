@@ -1,0 +1,42 @@
+services:
+  mysql:
+    image: mysql:5.7
+    container_name: winglo-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: winglo_test
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  winglo-lis:
+    build:
+      context: .
+      dockerfile: Winglo-LIS/Dockerfile
+    container_name: winglo-lis
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      Winglo__DeviceId: BC700
+      Winglo__MachineName: MindrayBC700
+      Winglo__OrderMode: query
+      Winglo__TimestampFormat: yyyy-MM-dd HH:mm:ss
+      Winglo__DeriveDobFromAge: "true"
+      Winglo__MarkOrderPickedOnQueryResponse: "true"
+      Winglo__MarkResultPickedOnInsert: "0"
+      Winglo__ResultProcessedValueOnInsertOrUpdate: "N"
+      Winglo__OrderNotFoundErrorCode: ORDER_NOT_FOUND
+      Winglo__MySqlConnectionString: Server=mysql;Port=3306;Database=winglo_test;User ID=root;Password=root;
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "5005:8080"
+
+volumes:
+  mysql-data:
