@@ -127,6 +127,10 @@ namespace UniversaLIS
                }
                string txtWrite = $"{date.ToLocalTime()} \t{txt}\r\n";
                File.AppendAllText(txtFile, txtWrite);
+               if (Environment.UserInteractive)
+               {
+                    Console.WriteLine(txtWrite.TrimEnd());
+               }
           }
 
           // <summary>Method invoked when service is started from a debugging console.</summary>

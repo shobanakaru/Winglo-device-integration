@@ -85,6 +85,8 @@ namespace UniversaLIS
           public string? Address { get; set; }
           public string? Phone { get; set; }
           public bool LoggingEnabled { get; set; }
+          public bool TestMode { get; set; }
+          public string? TestInputFile { get; set; }
      }
 
 

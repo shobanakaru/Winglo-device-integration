@@ -60,5 +60,10 @@ ServiceConfig:
     # Enable or disable plaintext logging of transmitted data for debugging/troubleshooting. 
     # For production systems, logging should be disabled for security purposes.
     LoggingEnabled: true
+    # TestMode=true: do not wait for analyzer TCP input; read one ASTM payload from TestInputFile instead.
+    # TestMode=false: normal analyzer TCP mode on Interfaces.Tcp.Socket.
+    TestMode: true
+    # Relative paths are resolved from the UniversaLIS working directory.
+    TestInputFile: testdata/sample_input.astm.txt
 # The RESTLIS service should also be available to manage the database. Set its base URI here.
 RestLisAddress: http://localhost:5005/

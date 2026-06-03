@@ -1,0 +1,11 @@
+<ENQ>
+<STX>1H|\^&|||i-Smart 30 PRO^iSmart54045^-^2.2.0||||||||1394-97|20260602202257<ETX>B4<CR><LF>
+<STX>2P|1||||^CHRUSTO|||||||||||||||||||||||||||||<ETX>B4<CR><LF>
+<STX>3O|1|1718081|A251118427-S74||||||||||||Blood|||||||||||||||<ETX>93<CR><LF>
+<STX>4C|1|I||G<ETX>2B<CR><LF>
+<STX>5R|1|^^^Na+^M|143|mmol/L||^-^||F||admin||20260601235908|<ETX>72<CR><LF>
+<STX>6R|2|^^^K+^M|4.2|mmol/L||^-^||F|||||<ETX>37<CR><LF>
+<STX>7R|3|^^^Cl-^M|105|mmol/L||^-^||F|||||<ETX>A1<CR><LF>
+<STX>0R|4|^^^Ca2+^M|1.12|mmol/L||^-^||F|||||<ETX>EC<CR><LF>
+<STX>1L|1|N<ETX>F7<CR><LF>
+<EOT>
