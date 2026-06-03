@@ -33,10 +33,67 @@ public sealed class WingloResultRepository : WingloRepositoryBase, IWingloResult
         command.Parameters.AddWithValue("@macId", macId);
         command.Parameters.AddWithValue("@sampleNumber", sampleNumber);
         command.Parameters.AddWithValue("@assayCode", assayCode);
+        var order = await ReadFirstOrderAsync(command, cancellationToken);
+        if (order is null)
+        {
+            logger.LogWarning("No Winglo order context found for MacID={MacID}, SampleNumber={SampleNumber}, AssayCode={AssayCode}.", macId, sampleNumber, assayCode);
+        }
+        return order;
+    }
+
+    public async Task<PatientOrder?> FindOrderContextBySampleAsync(string macId, string sampleNumber, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT UID, MacID, VisitID, Samplenumber, PatientName, Age, Sex, AssayCode, SpecimenName, Flag,
+                   InsertAt, Picked, PhysicianName, ClientName, Remarks
+            FROM mac_patient_information
+            WHERE MacID = @macId
+              AND Samplenumber = @sampleNumber
+            ORDER BY UID DESC
+            LIMIT 1;
+            """;
+
+        await using var connection = CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new MySqlCommand(sql, connection);
+        command.Parameters.AddWithValue("@macId", macId);
+        command.Parameters.AddWithValue("@sampleNumber", sampleNumber);
+        var order = await ReadFirstOrderAsync(command, cancellationToken);
+        if (order is null)
+        {
+            logger.LogWarning("No Winglo order context found by sample fallback for MacID={MacID}, SampleNumber={SampleNumber}.", macId, sampleNumber);
+        }
+        return order;
+    }
+
+    public async Task<PatientOrder?> FindOrderContextBySampleAnyMacAsync(string sampleNumber, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT UID, MacID, VisitID, Samplenumber, PatientName, Age, Sex, AssayCode, SpecimenName, Flag,
+                   InsertAt, Picked, PhysicianName, ClientName, Remarks
+            FROM mac_patient_information
+            WHERE Samplenumber = @sampleNumber
+            ORDER BY UID DESC
+            LIMIT 1;
+            """;
+
+        await using var connection = CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new MySqlCommand(sql, connection);
+        command.Parameters.AddWithValue("@sampleNumber", sampleNumber);
+        var order = await ReadFirstOrderAsync(command, cancellationToken);
+        if (order is null)
+        {
+            logger.LogWarning("No Winglo order context found by sample-only fallback for SampleNumber={SampleNumber}.", sampleNumber);
+        }
+        return order;
+    }
+
+    private static async Task<PatientOrder?> ReadFirstOrderAsync(MySqlCommand command, CancellationToken cancellationToken)
+    {
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         if (!await reader.ReadAsync(cancellationToken))
         {
-            logger.LogWarning("No Winglo order context found for MacID={MacID}, SampleNumber={SampleNumber}, AssayCode={AssayCode}.", macId, sampleNumber, assayCode);
             return null;
         }
 

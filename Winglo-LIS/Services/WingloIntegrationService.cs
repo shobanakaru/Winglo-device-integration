@@ -102,9 +102,11 @@ public sealed class WingloIntegrationService : IWingloIntegrationService
         var attempted = 0;
         foreach (var patient in patients)
         {
+            var payloadVisitId = patient.PracticePatientID;
             foreach (var order in patient.Orders)
             {
                 var sampleNumber = order.SpecimenID;
+                var orderInstrumentHint = FirstNonEmpty(order.InstrSectionID, order.InstrSpecID);
                 foreach (var result in order.Results)
                 {
                     if (string.IsNullOrWhiteSpace(sampleNumber))
@@ -113,8 +115,9 @@ public sealed class WingloIntegrationService : IWingloIntegrationService
                         continue;
                     }
 
+                    var instrument = ResolveInstrumentContext(result.InstrumentID, orderInstrumentHint);
                     attempted++;
-                    await SaveResultAsync(sampleNumber, result, cancellationToken);
+                    await SaveResultAsync(sampleNumber, payloadVisitId, instrument, result, cancellationToken);
                 }
             }
         }
@@ -122,19 +125,54 @@ public sealed class WingloIntegrationService : IWingloIntegrationService
         logger.LogInformation("Winglo process complete: SaveResults. ResultAttemptCount={ResultAttemptCount}.", attempted);
     }
 
-    private async Task SaveResultAsync(string sampleNumber, Result result, CancellationToken cancellationToken)
+    private async Task SaveResultAsync(string sampleNumber, string? payloadVisitId, InstrumentContext instrument, Result result, CancellationToken cancellationToken)
     {
         var deviceAssayCode = FieldLength.NormalizeAssay(result.UniversalTestID);
-        var mapped = await mappingService.MapResultCodeAsync(options.DeviceId, deviceAssayCode, null, cancellationToken);
+        var mapped = await mappingService.MapResultCodeAsync(instrument.MacId, deviceAssayCode, null, cancellationToken);
         var lisAssayCode = FieldLength.NormalizeAssay(mapped.AssayCode);
-        logger.LogInformation("Winglo result mapping. SampleNumber={SampleNumber}, DeviceAssayCode={DeviceAssayCode}, LisAssayCode={LisAssayCode}, Mapped={Mapped}.", sampleNumber, deviceAssayCode, lisAssayCode, mapped.WasMapped);
+        logger.LogInformation(
+            "Winglo result mapping. SampleNumber={SampleNumber}, MacID={MacID}, MachineName={MachineName}, DeviceAssayCode={DeviceAssayCode}, LisAssayCode={LisAssayCode}, Mapped={Mapped}.",
+            sampleNumber,
+            instrument.MacId,
+            instrument.MachineName,
+            deviceAssayCode,
+            lisAssayCode,
+            mapped.WasMapped);
         if (string.IsNullOrWhiteSpace(lisAssayCode))
         {
-            logger.LogWarning("Skipping result without assay code for MacID={MacID}, SampleNumber={SampleNumber}.", options.DeviceId, sampleNumber);
+            logger.LogWarning("Skipping result without assay code for MacID={MacID}, SampleNumber={SampleNumber}.", instrument.MacId, sampleNumber);
             return;
         }
 
-        var orderContext = await resultRepository.FindOrderContextAsync(options.DeviceId, sampleNumber, lisAssayCode, cancellationToken);
+        var orderContext = await resultRepository.FindOrderContextAsync(instrument.MacId, sampleNumber, lisAssayCode, cancellationToken);
+        if (orderContext is null && !string.Equals(instrument.MacId, options.DeviceId, StringComparison.OrdinalIgnoreCase))
+        {
+            orderContext = await resultRepository.FindOrderContextAsync(options.DeviceId, sampleNumber, lisAssayCode, cancellationToken);
+            if (orderContext is not null)
+            {
+                logger.LogInformation(
+                    "Winglo order context fallback matched using configured MacID. IncomingMacID={IncomingMacID}, ConfigMacID={ConfigMacID}, SampleNumber={SampleNumber}, AssayCode={AssayCode}.",
+                    instrument.MacId,
+                    options.DeviceId,
+                    sampleNumber,
+                    lisAssayCode);
+            }
+        }
+
+        if (orderContext is null)
+        {
+            orderContext = await resultRepository.FindOrderContextBySampleAsync(instrument.MacId, sampleNumber, cancellationToken);
+        }
+
+        if (orderContext is null && !string.Equals(instrument.MacId, options.DeviceId, StringComparison.OrdinalIgnoreCase))
+        {
+            orderContext = await resultRepository.FindOrderContextBySampleAsync(options.DeviceId, sampleNumber, cancellationToken);
+        }
+
+        if (orderContext is null)
+        {
+            orderContext = await resultRepository.FindOrderContextBySampleAnyMacAsync(sampleNumber, cancellationToken);
+        }
         var now = FormatTimestamp(timeProvider.GetLocalNow().DateTime);
         var completed = ConvertAstmTimestamp(result.TestEnd) ?? ConvertAstmTimestamp(result.TestStart) ?? now;
         string? errorCode = null;
@@ -142,7 +180,7 @@ public sealed class WingloIntegrationService : IWingloIntegrationService
 
         if (orderContext is null)
         {
-            var fullComment = $"No matching order found for MacID={options.DeviceId}, Samplenumber={sampleNumber}, AssayCode={lisAssayCode}";
+            var fullComment = $"No matching order found for MacID={instrument.MacId}, Samplenumber={sampleNumber}, AssayCode={lisAssayCode}";
             errorCode = options.OrderNotFoundErrorCode;
             comment = fullComment;
             logger.LogWarning("{Comment}", fullComment);
@@ -150,9 +188,9 @@ public sealed class WingloIntegrationService : IWingloIntegrationService
 
         var record = new ResultRecord
         {
-            MachineName = options.MachineName,
-            MacID = options.DeviceId,
-            VisitID = orderContext?.VisitID,
+            MachineName = instrument.MachineName,
+            MacID = instrument.MacId,
+            VisitID = FirstNonEmpty(orderContext?.VisitID, payloadVisitId),
             Samplenumber = sampleNumber,
             AssayCode = lisAssayCode,
             Result = result.ResultValue,
@@ -270,4 +308,40 @@ public sealed class WingloIntegrationService : IWingloIntegrationService
 
         return FormatTimestamp(parsed);
     }
+
+    private InstrumentContext ResolveInstrumentContext(string? resultInstrumentId, string? orderInstrumentHint)
+    {
+        var raw = FirstNonEmpty(resultInstrumentId, orderInstrumentHint);
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return new InstrumentContext(
+                FirstNonEmpty(options.MachineName, options.DeviceId) ?? "UnknownMachine",
+                FirstNonEmpty(options.DeviceId, "UNKNOWN_MAC") ?? "UNKNOWN_MAC");
+        }
+
+        var parts = raw.Split('^', StringSplitOptions.TrimEntries);
+        if (parts.Length >= 2 && !string.IsNullOrWhiteSpace(parts[0]) && !string.IsNullOrWhiteSpace(parts[1]))
+        {
+            return new InstrumentContext(parts[0], parts[1]);
+        }
+
+        return new InstrumentContext(
+            FirstNonEmpty(options.MachineName, options.DeviceId) ?? "UnknownMachine",
+            FirstNonEmpty(parts[0], options.DeviceId, "UNKNOWN_MAC") ?? "UNKNOWN_MAC");
+    }
+
+    private static string? FirstNonEmpty(params string?[] values)
+    {
+        foreach (var value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                return value.Trim();
+            }
+        }
+
+        return null;
+    }
+
+    private readonly record struct InstrumentContext(string MachineName, string MacId);
 }

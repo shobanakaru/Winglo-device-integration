@@ -306,7 +306,18 @@ namespace UniversaLIS
                               break;
                          }
 
-                         resultPatient.Orders[^1].Results.Add(new Result(recordLine));
+                         var parsedResult = new Result(recordLine);
+                         if (string.IsNullOrWhiteSpace(parsedResult.InstrumentID))
+                         {
+                              var headerInstrument = ExtractInstrumentFromHeader(CurrentMessage);
+                              if (!string.IsNullOrWhiteSpace(headerInstrument))
+                              {
+                                   parsedResult.InstrumentID = headerInstrument;
+                                   UniversaLIService.AppendToLog($"Result instrument identifier populated from header: {headerInstrument}");
+                              }
+                         }
+
+                         resultPatient.Orders[^1].Results.Add(parsedResult);
                          break;
 
                     case "L": // Terminator record.
@@ -400,6 +411,23 @@ namespace UniversaLIS
                     .Replace(Constants.NAK, "<NAK>")
                     .Replace(Constants.CR, "<CR>")
                     .Replace(Constants.LF, "<LF>");
+          }
+
+          private static string? ExtractInstrumentFromHeader(Message message)
+          {
+               if (!message.Elements.TryGetValue("Sending systems company name", out var headerValue)
+                    || string.IsNullOrWhiteSpace(headerValue))
+               {
+                    return null;
+               }
+
+               var parts = headerValue.Split('^', StringSplitOptions.TrimEntries);
+               if (parts.Length >= 2 && !string.IsNullOrWhiteSpace(parts[0]) && !string.IsNullOrWhiteSpace(parts[1]))
+               {
+                    return $"{parts[0]}^{parts[1]}";
+               }
+
+               return parts.Length > 0 ? parts[0] : null;
           }
 
           private static string ExtractRecordLine(string messageLine)

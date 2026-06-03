@@ -19,7 +19,25 @@ public static class FieldLength
             return assayCode;
         }
 
-        var parts = assayCode.Split('^', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return parts.Length == 0 ? assayCode.Trim() : parts[^1];
+        var trimmed = assayCode.Trim();
+        var parts = trimmed.Split('^');
+
+        // ASTM O/R Universal Test ID commonly uses: ^^^Analyte^Method
+        // Prefer the analyte slot (index 3) so values like "^^^Cl-^M" map to "Cl-".
+        if (parts.Length > 3 && !string.IsNullOrWhiteSpace(parts[3]))
+        {
+            return parts[3].Trim();
+        }
+
+        // Fallback: first non-empty component.
+        foreach (var part in parts)
+        {
+            if (!string.IsNullOrWhiteSpace(part))
+            {
+                return part.Trim();
+            }
+        }
+
+        return trimmed;
     }
 }
